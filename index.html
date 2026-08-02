@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Provider-facing progressive exercise plan builder using low- or no-equipment activities." />
+  <title>Progressive Exercise Plan Builder</title>
+  <style>
+    :root {
+      --ink: #17212b;
+      --muted: #5d6b78;
+      --panel: #ffffff;
+      --canvas: #f4f7f5;
+      --accent: #166534;
+      --accent-2: #0f766e;
+      --soft: #e9f5ee;
+      --warning: #fff7ed;
+      --warning-border: #fdba74;
+      --line: #d7e0da;
+      --shadow: 0 18px 50px rgba(23, 33, 43, 0.09);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(22, 101, 52, 0.09), transparent 32rem),
+        linear-gradient(180deg, #f9fbfa 0%, var(--canvas) 100%);
+      min-height: 100vh;
+    }
+
+    .shell {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 42px 0 52px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.4fr 0.8fr;
+      gap: 24px;
+      align-items: stretch;
+      margin-bottom: 24px;
+    }
+
+    .hero-main, .hero-note, .panel {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(215, 224, 218, 0.9);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .hero-main {
+      padding: 36px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-main::after {
+      content: "";
+      position: absolute;
+      width: 220px;
+      height: 220px;
+      right: -70px;
+      bottom: -90px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(22, 101, 52, 0.17), rgba(15, 118, 110, 0.04));
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 18px 0 12px;
+      max-width: 760px;
+      font-size: clamp(2.15rem, 5vw, 4.3rem);
+      line-height: 0.99;
+      letter-spacing: -0.055em;
+    }
+
+    .hero-main p {
+      max-width: 710px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 1.08rem;
+      line-height: 1.65;
+    }
+
+    .hero-note {
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(160deg, #173b2a, #0f5b4f);
+      color: white;
+    }
+
+    .hero-note h2 {
+      margin: 0 0 12px;
+      font-size: 1.45rem;
+    }
+
+    .hero-note p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.82);
+      line-height: 1.55;
+    }
+
+    .hero-note .mini {
+      margin-top: 28px;
+      font-size: 0.88rem;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(310px, 0.78fr) minmax(0, 1.22fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .panel { padding: 28px; }
+
+    .panel h2 {
+      margin: 0 0 8px;
+      font-size: 1.45rem;
+      letter-spacing: -0.02em;
+    }
+
+    .panel-intro {
+      margin: 0 0 24px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .field { margin-bottom: 18px; }
+
+    label, legend {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 750;
+      font-size: 0.95rem;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #fff;
+      color: var(--ink);
+      padding: 13px 14px;
+      font: inherit;
+      transition: 0.2s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.11);
+      outline: none;
+    }
+
+    textarea {
+      min-height: 112px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .segmented label {
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .segmented input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .choice {
+      display: block;
+      padding: 12px;
+      text-align: center;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      font-weight: 800;
+      background: white;
+    }
+
+    .segmented input:checked + .choice {
+      background: var(--soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 13px;
+      padding: 13px 17px;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+
+    .primary {
+      flex: 1;
+      color: white;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    }
+
+    .secondary {
+      color: var(--ink);
+      background: #eef2ef;
+    }
+
+    .output-card {
+      min-height: 720px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .output-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    #planOutput {
+      flex: 1;
+      min-height: 640px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 0.94rem;
+      line-height: 1.65;
+      background: #fcfdfc;
+    }
+
+    .disclaimer {
+      margin-top: 24px;
+      padding: 20px;
+      border: 1px solid var(--warning-border);
+      border-radius: 16px;
+      background: var(--warning);
+      color: #7c2d12;
+      line-height: 1.58;
+      font-size: 0.92rem;
+    }
+
+    .disclaimer strong {
+      display: block;
+      margin-bottom: 6px;
+      color: #9a3412;
+    }
+
+    footer {
+      margin-top: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 900px) {
+      .hero, .layout { grid-template-columns: 1fr; }
+      .hero-main { padding: 28px; }
+      .output-card { min-height: auto; }
+      #planOutput { min-height: 560px; }
+    }
+
+    @media (max-width: 560px) {
+      .shell { width: min(100% - 20px, 1180px); padding-top: 18px; }
+      .hero-main, .hero-note, .panel { border-radius: 18px; }
+      .hero-main, .hero-note, .panel { padding: 22px; }
+      h1 { font-size: 2.35rem; }
+      .output-toolbar { align-items: flex-start; flex-direction: column; }
+      .btn-row { width: 100%; }
+      .btn-row button { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <div class="hero-main">
+        <span class="eyebrow">Provider exercise planning tool</span>
+        <h1>Build a realistic plan patients can begin today.</h1>
+        <p>
+          Create a progressive, low-equipment exercise plan in seconds. Review it, edit it,
+          and copy the final version into patient instructions.
+        </p>
+      </div>
+      <aside class="hero-note">
+        <div>
+          <h2>Simple by design</h2>
+          <p>
+            Plans begin with 10 or 15 minutes, rotate movement patterns, and progress gradually
+            without requiring a gym or dedicated workout equipment.
+          </p>
+        </div>
+        <div class="mini">No login · No API key · No patient data stored</div>
+      </aside>
+    </section>
+
+    <section class="layout">
+      <form class="panel" id="builderForm">
+        <h2>Patient starting point</h2>
+        <p class="panel-intro">
+          Enter only the information needed to create a draft. Do not enter identifying information.
+        </p>
+
+        <div class="field">
+          <label for="age">Age</label>
+          <input id="age" type="number" min="18" max="100" value="45" required />
+        </div>
+
+        <div class="field">
+          <label for="sex">Sex</label>
+          <select id="sex">
+            <option value="Not specified">Not specified</option>
+            <option value="Female">Female</option>
+            <option value="Male">Male</option>
+            <option value="Intersex">Intersex</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="limitations">Physical limitations or provider restrictions</label>
+          <textarea id="limitations" placeholder="Examples: knee pain, poor balance, cannot get on the floor, recent surgery, shoulder restriction, none"></textarea>
+        </div>
+
+        <fieldset class="field" style="border:0;padding:0;margin-inline:0;">
+          <legend>Starting daily commitment</legend>
+          <div class="segmented">
+            <label>
+              <input type="radio" name="startTime" value="10" checked />
+              <span class="choice">10 minutes</span>
+            </label>
+            <label>
+              <input type="radio" name="startTime" value="15" />
+              <span class="choice">15 minutes</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field" style="border:0;padding:0;margin-inline:0;">
+          <legend>Plan length</legend>
+          <div class="segmented">
+            <label>
+              <input type="radio" name="weeks" value="3" />
+              <span class="choice">3 weeks</span>
+            </label>
+            <label>
+              <input type="radio" name="weeks" value="4" checked />
+              <span class="choice">4 weeks</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="btn-row">
+          <button class="primary" type="submit">Generate editable plan</button>
+          <button class="secondary" type="button" id="clearBtn">Clear</button>
+        </div>
+
+        <div class="disclaimer">
+          <strong>Clinical review required</strong>
+          This tool creates a general educational draft, not medical clearance or a diagnosis-specific
+          exercise prescription. The provider must review and edit the plan before use.
+        </div>
+      </form>
+
+      <section class="panel output-card">
+        <div class="output-toolbar">
+          <div>
+            <h2 style="margin-bottom:4px;">Editable patient instructions</h2>
+            <div class="status" id="statusText">Generate a plan, then edit any part of it.</div>
+          </div>
+          <button class="secondary" type="button" id="copyBtn">Copy plan</button>
+        </div>
+        <textarea id="planOutput" spellcheck="true" aria-label="Editable exercise plan"></textarea>
+      </section>
+    </section>
+
+    <footer>
+      Developed by Sam Jansen, N.P., and Nihit Mehta, D.O., M.P.H.
+    </footer>
+  </main>
+
+  <script>
+    const form = document.getElementById("builderForm");
+    const output = document.getElementById("planOutput");
+    const statusText = document.getElementById("statusText");
+    const copyBtn = document.getElementById("copyBtn");
+    const clearBtn = document.getElementById("clearBtn");
+
+    const strengthDays = [
+      {
+        title: "Strength A",
+        exercises: [
+          "Chair sit-to-stand",
+          "Wall push-up",
+          "Standing calf raise with support"
+        ]
+      },
+      {
+        title: "Strength B",
+        exercises: [
+          "Standing or seated march",
+          "Single-arm row using a water bottle or light household item",
+          "Standing side arm raise using no weight or light water bottles"
+        ]
+      }
+    ];
+
+    function containsAny(text, words) {
+      return words.some(word => text.includes(word));
+    }
+
+    function getAdjustedExercises(limitations) {
+      const text = limitations.toLowerCase();
+      let dayA = [...strengthDays[0].exercises];
+      let dayB = [...strengthDays[1].exercises];
+      const notes = [];
+
+      if (containsAny(text, ["knee", "hip", "arthritis", "joint pain"])) {
+        dayA = dayA.map(ex => ex === "Chair sit-to-stand"
+          ? "Seated knee extension or a partial chair rise within a comfortable range"
+          : ex);
+        notes.push("Use shorter walking intervals and a comfortable, low-impact pace. Do not push through joint pain.");
+      }
+
+      if (containsAny(text, ["balance", "fall", "unsteady", "walker", "cane"])) {
+        dayA = dayA.map(ex => ex === "Standing calf raise with support"
+          ? "Seated heel raise or standing calf raise while holding a sturdy support"
+          : ex);
+        dayB = dayB.map(ex => ex === "Standing or seated march"
+          ? "Seated march or supported standing march"
+          : ex);
+        notes.push("Perform standing exercises next to a stable support. Use seated options if balance is uncertain.");
+      }
+
+      if (containsAny(text, ["shoulder", "arm", "rotator", "upper extremity"])) {
+        dayA = dayA.filter(ex => ex !== "Wall push-up");
+        dayB = dayB.filter(ex => !ex.toLowerCase().includes("row") && !ex.toLowerCase().includes("arm raise"));
+        dayA.push("Gentle lower-body movement approved by the treating clinician");
+        dayB.push("Seated heel raises");
+        notes.push("Avoid movements that aggravate the shoulder or conflict with current restrictions.");
+      }
+
+      if (containsAny(text, ["back", "spine", "sciatica"])) {
+        notes.push("Keep movements controlled and within a comfortable range. Avoid loaded bending, twisting, and floor exercises unless specifically cleared.");
+      }
+
+      if (containsAny(text, ["floor", "cannot get down", "can't get down", "no floor"])) {
+        notes.push("This plan uses standing, wall-supported, or chair-based exercises only.");
+      }
+
+      if (containsAny(text, ["surgery", "post-op", "post op", "incision", "hernia"])) {
+        notes.push("Recent surgery requires individualized clearance. Follow the surgeon's restrictions. Avoid straining and stop if activity causes pain near the surgical area.");
+      }
+
+      if (containsAny(text, ["chest pain", "syncope", "faint", "unstable", "severe shortness of breath"])) {
+        notes.push("CONCERNING LIMITATION ENTERED: Do not begin this generated plan until the patient has received appropriate clinical evaluation and clearance.");
+      }
+
+      return { dayA, dayB, notes };
+    }
+
+    function progression(start, weeks) {
+      if (start === 10) {
+        return weeks === 3 ? [10, 15, 20] : [10, 15, 20, 25];
+      }
+      return weeks === 3 ? [15, 20, 25] : [15, 20, 25, 30];
+    }
+
+    function resistanceDose(weekNumber) {
+      if (weekNumber === 1) return "1 set of 8 repetitions per exercise";
+      if (weekNumber === 2) return "1 to 2 sets of 8 to 10 repetitions per exercise";
+      if (weekNumber === 3) return "2 sets of 8 to 12 repetitions per exercise";
+      return "2 sets of 10 to 12 repetitions per exercise";
+    }
+
+    function buildPlan({ age, sex, limitations, start, weeks }) {
+      const times = progression(start, weeks);
+      const adjusted = getAdjustedExercises(limitations);
+      const limitationDisplay = limitations.trim() || "None reported";
+
+      let plan = `PROGRESSIVE LOW-EQUIPMENT EXERCISE PLAN\n\n`;
+      plan += `Age: ${age}\n`;
+      plan += `Sex: ${sex}\n`;
+      plan += `Limitations or restrictions reviewed: ${limitationDisplay}\n`;
+      plan += `Starting commitment: ${start} minutes per activity day\n`;
+      plan += `Plan length: ${weeks} weeks\n\n`;
+
+      plan += `PLAN PRINCIPLES\n`;
+      plan += `• Start at a manageable level and progress only when the current week feels tolerable.\n`;
+      plan += `• Walking may be replaced with marching in place or another clinician-approved low-impact activity.\n`;
+      plan += `• Activity may be divided into shorter sessions during the day.\n`;
+      plan += `• Resistance exercises rotate across the week. Do not train the same movements every day.\n`;
+      plan += `• Use a sturdy chair or wall for support when needed. No gym membership is required.\n\n`;
+
+      times.forEach((minutes, index) => {
+        const week = index + 1;
+        const days = week === 1 ? 3 : week === 2 ? 4 : 5;
+        const strengthDose = resistanceDose(week);
+
+        plan += `WEEK ${week}\n`;
+        plan += `SMART goal: Complete ${minutes} minutes of planned activity on ${days} days this week. The activity may be divided into shorter sessions if needed.\n\n`;
+
+        plan += `Day 1: Aerobic activity\n`;
+        plan += `• Walk or march in place for ${minutes} minutes at a comfortable to moderate effort.\n\n`;
+
+        plan += `Day 2: ${strengthDays[0].title} + short aerobic activity\n`;
+        plan += `• Walk or march for ${Math.max(5, minutes - 5)} minutes.\n`;
+        adjusted.dayA.forEach(ex => plan += `• ${ex}: ${strengthDose}.\n`);
+        plan += `\n`;
+
+        plan += `Day 3: Aerobic activity or recovery movement\n`;
+        plan += `• Walk, march in place, or perform gentle mobility for ${minutes} minutes.\n\n`;
+
+        if (days >= 4) {
+          plan += `Day 4: ${strengthDays[1].title} + short aerobic activity\n`;
+          plan += `• Walk or march for ${Math.max(5, minutes - 5)} minutes.\n`;
+          adjusted.dayB.forEach(ex => plan += `• ${ex}: ${strengthDose}.\n`);
+          plan += `\n`;
+        }
+
+        if (days >= 5) {
+          plan += `Day 5: Aerobic activity\n`;
+          plan += `• Walk or march in place for ${minutes} minutes.\n\n`;
+        }
+
+        plan += `Before progressing: Repeat this week or reduce the duration if the plan causes persistent pain, excessive fatigue, worsening symptoms, or poor recovery.\n\n`;
+      });
+
+      if (adjusted.notes.length) {
+        plan += `LIMITATION-SPECIFIC NOTES\n`;
+        adjusted.notes.forEach(note => plan += `• ${note}\n`);
+        plan += `\n`;
+      }
+
+      plan += `SAFETY INSTRUCTIONS\n`;
+      plan += `Do not push through pain or attempt to complete the plan at all costs. Stop the activity if it causes pain, dizziness, fainting, chest pain, unusual shortness of breath, sudden weakness, new neurologic symptoms, or any other concerning symptom. Seek urgent medical care for severe or persistent symptoms. If you have a recent surgery, active injury, significant medical condition, pregnancy, or clinician-directed restriction, follow individualized medical guidance before starting or progressing exercise.\n\n`;
+
+      plan += `This plan is for general educational purposes and is not a substitute for medical evaluation, diagnosis, treatment, physical therapy, or individualized exercise supervision. The plan should be reviewed and modified by a qualified healthcare professional before use.\n\n`;
+
+      plan += `Developed by Sam Jansen, N.P., and Nihit Mehta, D.O., M.P.H.`;
+
+      return plan;
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const age = Number(document.getElementById("age").value);
+      const sex = document.getElementById("sex").value;
+      const limitations = document.getElementById("limitations").value;
+      const start = Number(document.querySelector('input[name="startTime"]:checked').value);
+      const weeks = Number(document.querySelector('input[name="weeks"]:checked').value);
+
+      output.value = buildPlan({ age, sex, limitations, start, weeks });
+      statusText.textContent = "Draft generated. Review and edit before copying.";
+      output.focus();
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!output.value.trim()) {
+        statusText.textContent = "Generate a plan before copying.";
+        return;
+      }
+
+      try {
+        await navigator.clipboard.writeText(output.value);
+        statusText.textContent = "Plan copied to clipboard.";
+        copyBtn.textContent = "Copied";
+        setTimeout(() => copyBtn.textContent = "Copy plan", 1400);
+      } catch {
+        output.select();
+        document.execCommand("copy");
+        statusText.textContent = "Plan copied to clipboard.";
+      }
+    });
+
+    clearBtn.addEventListener("click", () => {
+      form.reset();
+      document.getElementById("age").value = 45;
+      output.value = "";
+      statusText.textContent = "Generate a plan, then edit any part of it.";
+    });
+  </script>
+</body>
+</html>
